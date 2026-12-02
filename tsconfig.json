@@ -8,6 +8,7 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "experimentalDecorators": true,
+    "strict": false,
     "target": "ES2022",
     "typeRoots": [
       "node_modules/@types"

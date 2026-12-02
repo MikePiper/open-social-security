@@ -4,7 +4,6 @@
     "outDir": "../out-tsc/spec",
     "module": "es2020",
     "target": "es2020",
-    "baseUrl": "",
     "types": [
       "jasmine",
       "node"
