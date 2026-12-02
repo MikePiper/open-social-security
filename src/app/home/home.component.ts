@@ -1,4 +1,4 @@
-import {Component, OnInit, ViewChild, AfterViewInit} from '@angular/core'
+import {Component, OnInit, ViewChild, AfterViewInit, ChangeDetectionStrategy} from '@angular/core'
 import {BirthdayService} from '../birthday.service'
 import {CalculatePvService} from '../calculate-PV.service'
 import {MortalityService, mortalityTableOption} from '../mortality.service'
@@ -36,6 +36,7 @@ import { ChildinputsComponent } from '../childinputs/childinputs.component'
   ],
   selector: 'app-home',
   templateUrl: './home.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./home.component.css']
 })
 export class HomeComponent implements OnInit {

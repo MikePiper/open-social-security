@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { Person } from '../data model classes/person';
 import { BirthdayService } from '../birthday.service';
 import { MonthYearDate } from '../data model classes/monthyearDate';
@@ -9,6 +9,7 @@ import { FormsModule } from '@angular/forms';
   imports: [FormsModule],
   selector: 'app-childinputs',
   templateUrl: './childinputs.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./childinputs.component.css']
 })
 export class ChildinputsComponent implements OnInit {

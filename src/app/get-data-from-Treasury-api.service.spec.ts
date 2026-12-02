@@ -27,6 +27,7 @@ describe('GetDataFromTreasuryAPIService', () => {
 
   it('should not make any request until asked', () => {
     httpMock.expectNone(TIPS_RATE_URL);
+    expect(() => httpMock.verify()).not.toThrow();
   });
 
   it('should resolve to the rate from a valid, current file', async () => {

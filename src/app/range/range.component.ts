@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter, AfterViewInit, ViewChild, ElementRef, ChangeDetectorRef } from '@angular/core'
+import { Component, OnInit, Input, Output, EventEmitter, AfterViewInit, ViewChild, ElementRef, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core'
 import { CalculationScenario } from '../data model classes/calculationscenario'
 import { MonthYearDate } from '../data model classes/monthyearDate'
 import { Person } from '../data model classes/person'
@@ -33,6 +33,7 @@ const today:MonthYearDate = new MonthYearDate()
   templateUrl: './range.component.html',
   styleUrls: ['./range.component.css'],
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [FormsModule]
 })
 

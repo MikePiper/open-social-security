@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet, RouterLink } from '@angular/router';
 import { MonthYearDate } from './data model classes/monthyearDate';
 
@@ -11,6 +11,7 @@ import { MonthYearDate } from './data model classes/monthyearDate';
     RouterLink
 ],
   templateUrl: './app.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./app.component.css']
 })
 export class AppComponent {
