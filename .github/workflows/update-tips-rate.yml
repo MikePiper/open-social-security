@@ -1,0 +1,126 @@
+name: Update TIPS rate
+
+# Copies the 20-year TIPS (par real) yield from Treasury's real_yield.xml into
+# tips-rate.json on the "data" branch, which the site reads in the browser
+# (treasury.gov itself doesn't allow cross-site reads; raw.githubusercontent.com does).
+#
+# Safety design:
+# - Triggers: schedule and manual run only. Never runs on pull requests, so outside
+#   code can never run with this workflow's write token.
+# - No third-party actions and no checkout: only the inline script below runs, using
+#   Python's standard library on a GitHub-hosted runner.
+# - Treasury's data is treated as untrusted text: strict regex + range checks, and the
+#   JSON is built by json.dumps (never by shell string interpolation).
+# - Writes only to the "data" branch, via the GitHub API. Fails loudly (GitHub emails a
+#   failure notice) instead of publishing anything doubtful; the site then falls back to
+#   its 1% default once the last published rate is older than 10 days.
+
+on:
+  schedule:
+    # Treasury typically updates the file mid/late afternoon US Eastern time.
+    - cron: '30 22 * * 1-5'   # ~5:30pm ET, weekdays
+    - cron: '30 13 * * *'     # ~8:30am ET daily, catch-up run (no commit if unchanged)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-tips-rate
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch, validate, publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 -I - <<'PY'
+          import base64, datetime, json, os, re, sys, urllib.request, urllib.error
+
+          SOURCE = "https://home.treasury.gov/sites/default/files/interest-rates/real_yield.xml"
+          BRANCH = "data"
+          PATH = "tips-rate.json"
+          MAX_AGE_DAYS = 10
+          MIN_RATE, MAX_RATE = -5.0, 10.0
+          API = "https://api.github.com/repos/" + os.environ["REPO"]
+          TOKEN = os.environ["GH_TOKEN"]
+
+          def fail(msg):
+              print("::error::" + msg)
+              sys.exit(1)
+
+          # 1. Fetch Treasury's file (small; cap the read size).
+          req = urllib.request.Request(SOURCE, headers={"User-Agent": "open-social-security-tips-rate-updater"})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  xml = r.read(100_000).decode("utf-8", "replace")
+          except Exception as e:
+              fail(f"Could not fetch Treasury file: {e}")
+
+          # 2. Extract and validate (strict patterns; no XML parser needed).
+          m_date = re.search(r"<TIPS_CURVE_DATE>\s*(\d{2}-[A-Z]{3}-\d{2})\s*</TIPS_CURVE_DATE>", xml)
+          m_rate = re.search(r"<TC_20YEAR>\s*(-?\d{1,2}\.\d{1,8})\s*</TC_20YEAR>", xml)
+          if not m_date or not m_rate:
+              fail("Treasury file did not contain the expected TIPS_CURVE_DATE / TC_20YEAR fields")
+          try:
+              date = datetime.datetime.strptime(m_date.group(1).title(), "%d-%b-%y").date()
+          except ValueError:
+              fail("Unparseable date: " + m_date.group(1))
+          rate = round(float(m_rate.group(1)), 2)
+          if not (MIN_RATE <= rate <= MAX_RATE):
+              fail(f"Rate {rate} outside plausible range")
+          today = datetime.datetime.now(datetime.timezone.utc).date()
+          age = (today - date).days
+          if age > MAX_AGE_DAYS or age < -1:
+              fail(f"Treasury date {date} is not current (age {age} days)")
+
+          new_text = json.dumps({
+              "date": date.isoformat(),
+              "rate": rate,
+              "series": "20-year par real yield (TC_20YEAR)",
+              "source": SOURCE,
+          }, indent=2) + "\n"
+          print("Validated:", new_text.strip())
+
+          # 3. Publish to the data branch via the GitHub API (only if changed).
+          def gh(method, url, body=None, ok404=False):
+              data = json.dumps(body).encode() if body is not None else None
+              r = urllib.request.Request(API + url, data=data, method=method, headers={
+                  "Authorization": "Bearer " + TOKEN,
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "open-social-security-tips-rate-updater",
+              })
+              try:
+                  with urllib.request.urlopen(r, timeout=30) as resp:
+                      return json.load(resp)
+              except urllib.error.HTTPError as e:
+                  if ok404 and e.code == 404:
+                      return None
+                  fail(f"GitHub API {method} {url} failed: HTTP {e.code}")
+
+          ref = gh("GET", f"/git/ref/heads/{BRANCH}", ok404=True)
+          parent = ref["object"]["sha"] if ref else None
+          if parent:
+              cur = gh("GET", f"/contents/{PATH}?ref={BRANCH}", ok404=True)
+              if cur and base64.b64decode(cur["content"]).decode() == new_text:
+                  print("Unchanged; nothing to commit.")
+                  sys.exit(0)
+
+          tree = gh("POST", "/git/trees", {"tree": [
+              {"path": PATH, "mode": "100644", "type": "blob", "content": new_text}]})
+          commit = gh("POST", "/git/commits", {
+              "message": f"TIPS rate {date.isoformat()}: {rate}",
+              "tree": tree["sha"],
+              "parents": [parent] if parent else []})
+          if parent:
+              gh("PATCH", f"/git/refs/heads/{BRANCH}", {"sha": commit["sha"], "force": False})
+          else:
+              gh("POST", "/git/refs", {"ref": f"refs/heads/{BRANCH}", "sha": commit["sha"]})
+          print("Published commit", commit["sha"])
+          PY
