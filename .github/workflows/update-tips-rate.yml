@@ -17,9 +17,10 @@ name: Update TIPS rate
 
 on:
   schedule:
-    # Treasury typically updates the file mid/late afternoon US Eastern time.
-    - cron: '30 22 * * 1-5'   # ~5:30pm ET, weekdays
-    - cron: '30 13 * * *'     # ~8:30am ET daily, catch-up run (no commit if unchanged)
+    # Every 4 hours at :17 past (01:17, 05:17, ... 21:17 UTC). GitHub may delay or drop
+    # scheduled runs under load, especially at the top/half of the hour, so several
+    # off-peak runs make sure one gets through. Runs commit only if the rate changed.
+    - cron: '17 1-23/4 * * *'
   workflow_dispatch:
 
 permissions:
