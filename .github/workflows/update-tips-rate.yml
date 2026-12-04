@@ -64,15 +64,27 @@ jobs:
               fail(f"Could not fetch Treasury file: {e}")
 
           # 2. Extract and validate (strict patterns; no XML parser needed).
-          m_date = re.search(r"<TIPS_CURVE_DATE>\s*(\d{2}-[A-Z]{3}-\d{2})\s*</TIPS_CURVE_DATE>", xml)
-          m_rate = re.search(r"<TC_20YEAR>\s*(-?\d{1,2}\.\d{1,8})\s*</TC_20YEAR>", xml)
-          if not m_date or not m_rate:
-              fail("Treasury file did not contain the expected TIPS_CURVE_DATE / TC_20YEAR fields")
-          try:
-              date = datetime.datetime.strptime(m_date.group(1).title(), "%d-%b-%y").date()
-          except ValueError:
-              fail("Unparseable date: " + m_date.group(1))
-          rate = round(float(m_rate.group(1)), 2)
+          # The file holds one <G_NEW_DATE> block per day (it accumulates days), each with
+          # its own date and rates. Pair each date with its own rate; use the newest day.
+          def parse_latest(xml):
+              blocks = re.findall(r"<G_NEW_DATE>(.*?)</G_NEW_DATE>", xml, re.S)
+              if not blocks:
+                  fail("Treasury file contained no daily (G_NEW_DATE) entries")
+              days = []
+              for b in blocks:
+                  m_date = re.search(r"<TIPS_CURVE_DATE>\s*(\d{2}-[A-Z]{3}-\d{2})\s*</TIPS_CURVE_DATE>", b)
+                  m_rate = re.search(r"<TC_20YEAR>\s*(-?\d{1,2}\.\d{1,8})\s*</TC_20YEAR>", b)
+                  if not m_date or not m_rate:
+                      fail("A daily entry lacked the expected TIPS_CURVE_DATE / TC_20YEAR fields")
+                  try:
+                      d = datetime.datetime.strptime(m_date.group(1).title(), "%d-%b-%y").date()
+                  except ValueError:
+                      fail("Unparseable date: " + m_date.group(1))
+                  days.append((d, float(m_rate.group(1))))
+              return max(days)
+
+          date, raw_rate = parse_latest(xml)
+          rate = round(raw_rate, 2)
           if not (MIN_RATE <= rate <= MAX_RATE):
               fail(f"Rate {rate} outside plausible range")
           today = datetime.datetime.now(datetime.timezone.utc).date()
