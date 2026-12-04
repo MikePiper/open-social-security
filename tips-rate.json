@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-01",
-  "rate": 3.12,
+  "date": "2026-12-03",
+  "rate": 3.17,
   "series": "20-year par real yield (TC_20YEAR)",
   "source": "https://home.treasury.gov/sites/default/files/interest-rates/real_yield.xml"
 }
