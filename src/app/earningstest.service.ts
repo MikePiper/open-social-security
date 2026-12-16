@@ -359,6 +359,11 @@ export class EarningsTestService {
       "Year": 2026,
       "beforeFRAthreshold": 24480,
       "FRAyearThreshold": 65160
+    },
+    {
+      "Year": 2027,
+      "beforeFRAthreshold": 25560,
+      "FRAyearThreshold": 67920
     }
   ]
 }

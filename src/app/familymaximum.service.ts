@@ -746,8 +746,18 @@ export class FamilyMaximumService {
       "firstFamilyMaxBendPoint": 1643,
       "secondFamilyMaxBendPoint": 2371,
       "thirdFamilyMaxBendPoint": 3093,
-      "COLA": null,//current year should always be set to null
+      "COLA": 0.036,
       "MaxTaxableWages": 184500,
+    },
+    {
+      "Year": 2027,
+      "firstPIAbendPoint": 1340,
+      "secondPIAbendPoint": 8077,
+      "firstFamilyMaxBendPoint": 1712,
+      "secondFamilyMaxBendPoint": 2471,
+      "thirdFamilyMaxBendPoint": 3223,
+      "COLA": null,//current year should always be set to null
+      "MaxTaxableWages": 192300,
     }
     ]
 }
